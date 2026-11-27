@@ -12,22 +12,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ContractTest {
-    static final Path PACKAGE_SPEC = Path.of("../../package/spec");
-
-    /// AD-8: the contract copy is the package's spec (run `gradlew syncSpec` after a spec change)
-    @Test
-    void theSpecCopyMatchesThePackage() throws Exception {
-        if (!Files.isDirectory(PACKAGE_SPEC)) return;   // the package is not checked out next to the service
-        for (String f : new String[]{"sdui.schema.json", "bounds.json", "content.json"}) {
-            assertThat(Files.readString(Path.of("src/main/resources/sdui-r/spec", f)).replace("\r\n", "\n"))
-                .as(f).isEqualTo(Files.readString(PACKAGE_SPEC.resolve(f)).replace("\r\n", "\n"));
-        }
-    }
+    /// the package's spec as this repo keeps it (`./gradlew syncSpec`): fixtures, shared cases, operations;
+    /// SpecSyncTest compares it with the package when one is checked out next to this repo
+    static final Path PACKAGE_SPEC = Path.of("src/test/resources/sdui-r/spec");
 
     @Test
     void theContractChecksTemplatesAndValueSetsLikeTheClient() throws Exception {
         SpecContract contract = new SpecContract();
-        if (!Files.isDirectory(PACKAGE_SPEC)) return;
         JsonNode template = SduiJson.parse(Files.readString(PACKAGE_SPEC.resolve("fixtures/valid/template_promo.json")));
         JsonNode values = SduiJson.parse(Files.readString(PACKAGE_SPEC.resolve("fixtures/valid/values_promo.json")));
         contract.validateTemplate(template);
@@ -56,7 +47,6 @@ class ContractTest {
     @Test
     void spec23StateAndConditionsAreCheckedForShape() throws Exception {
         SpecContract contract = new SpecContract();
-        if (!Files.isDirectory(PACKAGE_SPEC)) return;
         for (String ok : new String[]{"template_insight", "template_wallet", "template_banner"}) {
             contract.validateTemplate(SduiJson.parse(Files.readString(PACKAGE_SPEC.resolve("fixtures/valid/" + ok + ".json"))));
         }

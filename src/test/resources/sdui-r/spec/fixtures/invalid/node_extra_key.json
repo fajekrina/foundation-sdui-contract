@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "2.0",
+  "screen": {
+    "key": "s",
+    "root": { "type": "text", "props": { "value": "hi" }, "style": "big" }
+  }
+}

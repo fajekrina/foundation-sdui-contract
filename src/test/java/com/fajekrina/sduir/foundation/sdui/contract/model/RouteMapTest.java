@@ -1,6 +1,8 @@
 package com.fajekrina.sduir.foundation.sdui.contract.model;
 
 import com.fajekrina.sduir.foundation.sdui.contract.constant.SduiOperation;
+import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -9,8 +11,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,20 +40,21 @@ class RouteMapTest {
     }
 
     @Test
-    void theClientNamesTheSameOperationsAndPlaceholders() throws Exception {
-        // package/src/browser: `const NEEDS = { screen: ['space', 'key'], … } as const`
-        String source = Files.readString(Path.of("../../package/src/browser/index.ts"));
-        Matcher needs = Pattern.compile("const NEEDS = \\{(.*?)} as const").matcher(source);
-        assertThat(needs.find()).isTrue();
-        Matcher entry = Pattern.compile("(\\w+): \\[([^\\]]*)]").matcher(needs.group(1));
-        int seen = 0;
-        while (entry.find()) {
-            SduiOperation op = SduiOperation.byKey(entry.group(1));
-            assertThat(op).as(entry.group(1)).isNotNull();
-            List<String> names = Arrays.stream(entry.group(2).split(",")).map((s) -> s.trim().replace("'", "")).toList();
-            assertThat(names).as(entry.group(1)).isEqualTo(op.placeholders());
-            seen++;
+    void theOperationsAreTheSpecs() throws Exception {
+        // spec/operations.json (copied from the package): the client checks its four against the same file
+        JsonNode spec = SduiJson.parse(Files.readString(Path.of("src/test/resources/sdui-r/spec/operations.json"))).path("operations");
+        List<String> keys = new java.util.ArrayList<>();
+        spec.fieldNames().forEachRemaining(keys::add);
+        assertThat(keys).containsExactlyInAnyOrderElementsOf(Arrays.stream(SduiOperation.values()).map(SduiOperation::key).toList());
+        for (SduiOperation op : SduiOperation.values()) {
+            JsonNode o = spec.path(op.key());
+            assertThat(o.path("api").asText()).as(op.key()).isEqualTo(op.api().name().toLowerCase().replace('_', '-'));
+            List<String> methods = new java.util.ArrayList<>();
+            o.path("methods").forEach((m) -> methods.add(m.asText()));
+            assertThat(methods).as(op.key()).containsExactlyInAnyOrderElementsOf(op.methods());
+            List<String> placeholders = new java.util.ArrayList<>();
+            o.path("placeholders").forEach((m) -> placeholders.add(m.asText()));
+            assertThat(placeholders).as(op.key()).isEqualTo(op.placeholders());
         }
-        assertThat(seen).isEqualTo(4);
     }
 }

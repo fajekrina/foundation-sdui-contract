@@ -65,9 +65,21 @@ publishing {
     }
 }
 
-// the contract is the package's spec: `./gradlew syncSpec` copies it from ../../package/spec;
-// ContractTest fails when the copy and the package differ.
-tasks.register<Copy>("syncSpec") {
-    from(file("../../package/spec")) { include("sdui.schema.json", "bounds.json", "content.json") }
-    into(layout.projectDirectory.dir("src/main/resources/sdui-r/spec"))
+// The contract is the package's spec. `./gradlew syncSpec` copies it from ../../package/spec into this repo,
+// so the repo builds on its own: the schema, bounds and content into the jar (src/main/resources), the
+// operations, the fixtures and the shared cases for the tests (src/test/resources). SpecSyncTest fails when
+// a package checked out next to this repo differs from the copy.
+val packageSpec = file("../../package/spec")
+tasks.register("syncSpec") {
+    doLast {
+        copy {
+            from(packageSpec) { include("sdui.schema.json", "bounds.json", "content.json") }
+            into(layout.projectDirectory.dir("src/main/resources/sdui-r/spec"))
+        }
+        delete(layout.projectDirectory.dir("src/test/resources/sdui-r/spec"))
+        copy {
+            from(packageSpec) { include("operations.json", "fixtures/**") }
+            into(layout.projectDirectory.dir("src/test/resources/sdui-r/spec"))
+        }
+    }
 }
