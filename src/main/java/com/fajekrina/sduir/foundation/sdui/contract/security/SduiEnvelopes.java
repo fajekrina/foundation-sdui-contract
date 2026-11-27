@@ -1,5 +1,6 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.security;
 
+import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.security.GeneralSecurityException;

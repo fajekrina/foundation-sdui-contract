@@ -1,5 +1,7 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.security;
 
+import com.fajekrina.sduir.foundation.sdui.contract.rule.SduiNames;
+import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

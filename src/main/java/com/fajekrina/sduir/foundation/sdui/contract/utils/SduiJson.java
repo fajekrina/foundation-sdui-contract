@@ -1,5 +1,6 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.utils;
 
+import com.fajekrina.sduir.foundation.sdui.contract.exception.SduiException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,10 +28,10 @@ public final class SduiJson {
     public static JsonNode parse(String text) {
         try {
             JsonNode node = MAPPER.readTree(text);
-            if (node == null || node.isMissingNode()) throw SduiProblem.badRequest("empty JSON body");
+            if (node == null || node.isMissingNode()) throw SduiException.badRequest("empty JSON body");
             return node;
         } catch (JsonProcessingException e) {
-            throw SduiProblem.badRequest("invalid JSON: " + e.getOriginalMessage());
+            throw SduiException.badRequest("invalid JSON: " + e.getOriginalMessage());
         }
     }
 

@@ -1,4 +1,4 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.rule;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;

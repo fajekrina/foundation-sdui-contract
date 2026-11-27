@@ -1,5 +1,7 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.rule;
 
+import com.fajekrina.sduir.foundation.sdui.contract.exception.SduiException;
+import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +34,7 @@ class ContractTest {
         contract.validateValues(values, template);
         for (String bad : new String[]{"template_missing_order", "template_missing_id", "template_missing_version"}) {
             JsonNode doc = SduiJson.parse(Files.readString(PACKAGE_SPEC.resolve("fixtures/invalid/" + bad + ".json")));
-            assertThatThrownBy(() -> contract.validateTemplate(doc)).as(bad).isInstanceOf(SduiProblem.class);
+            assertThatThrownBy(() -> contract.validateTemplate(doc)).as(bad).isInstanceOf(SduiException.class);
         }
         JsonNode ghost = values.deepCopy();
         ((com.fasterxml.jackson.databind.node.ObjectNode) ghost.path("values").path("components")).putObject("ghost");
@@ -43,7 +45,7 @@ class ContractTest {
         assertThatThrownBy(() -> contract.validateValues(style, template)).hasMessageContaining("headline.props.style: not content of a text");
         JsonNode action = values.deepCopy();
         ((com.fasterxml.jackson.databind.node.ObjectNode) action.path("values").path("components").path("cta")).putObject("action").put("type", "dismiss");
-        assertThatThrownBy(() -> contract.validateValues(action, template)).isInstanceOf(SduiProblem.class);
+        assertThatThrownBy(() -> contract.validateValues(action, template)).isInstanceOf(SduiException.class);
         assertThat(contract.isContentProp("chart", "data")).isTrue();
         assertThat(contract.isContentProp("chart", "kind")).isFalse();
         JsonNode dup = template.deepCopy();
@@ -71,7 +73,7 @@ class ContractTest {
         for (String[] b : bad) {
             JsonNode doc = insight.deepCopy();
             ((com.fasterxml.jackson.databind.node.ObjectNode) doc.path("template").path("root").path("props")).set(b[0], SduiJson.parse(b[1]));
-            assertThatThrownBy(() -> contract.validateTemplate(doc)).as(b[0] + " " + b[1]).isInstanceOf(SduiProblem.class);
+            assertThatThrownBy(() -> contract.validateTemplate(doc)).as(b[0] + " " + b[1]).isInstanceOf(SduiException.class);
         }
         // 2.4: the interactive chart's props are checked for shape too
         JsonNode chart = SduiJson.parse(Files.readString(PACKAGE_SPEC.resolve("fixtures/valid/chart_tip.json")));
@@ -82,9 +84,9 @@ class ContractTest {
         }
         JsonNode badChart = insight.deepCopy();
         ((com.fasterxml.jackson.databind.node.ObjectNode) badChart.path("template").path("root").path("props")).put("selectState", "not a name");
-        assertThatThrownBy(() -> contract.validateTemplate(badChart)).isInstanceOf(SduiProblem.class);
+        assertThatThrownBy(() -> contract.validateTemplate(badChart)).isInstanceOf(SduiException.class);
         JsonNode badState = insight.deepCopy();
         ((com.fasterxml.jackson.databind.node.ObjectNode) badState.path("template").path("state")).putObject("bad-name");
-        assertThatThrownBy(() -> contract.validateTemplate(badState)).isInstanceOf(SduiProblem.class);
+        assertThatThrownBy(() -> contract.validateTemplate(badState)).isInstanceOf(SduiException.class);
     }
 }

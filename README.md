@@ -1,17 +1,26 @@
 # foundation-sdui-contract
 
-Kontrak SDUI tanpa framework, package `com.fajekrina.sduir.sdui.contract`:
+Kontrak SDUI untuk service Spring: aturannya, autoconfig `SpecContract`, dan server conformance kit. Package `com.fajekrina.sduir.foundation.sdui.contract`.
 
-| Isi | |
+| Folder | Isi |
 |---|---|
-| `sdui-r/spec/*.json` | spec (`sdui.schema.json`, `bounds.json`, `content.json`), disalin dari `../../package/spec` lewat `./gradlew syncSpec`; `ContractTest` gagal bila beda |
-| `SpecContract` | validator payload terhadap spec |
-| `SduiProblem` | tipe error kontrak |
-| `SduiJson` | JSON kanonik (urutan kunci, hash) |
-| `SduiEnvelopes` | memeriksa envelope bertanda tangan (`alg`, `keyId`, `payload`, `signature`) dengan kunci publik Ed25519, seperti yang dilakukan app |
-| `SduiNames` | nama request yang dipanggil dokumen template / value set (`api`, `load`); dengan foundation-sdui: `ActionRegistry.missing(...)` |
+| `config` | `SduiContractConfig`: autoconfig, bean `SpecContract` yang bisa diganti service |
+| `constant` | `SduiSpec` (versi spec), `SduiHeaders`, `SduiOperation` (operasi API: nama, method, placeholder; tanpa path) |
+| `exception` | `SduiException`, `SduiFault` (status + kode `SDUI-4xx`) |
+| `model` | `ClientInfo` (`X-Sdui-Client`), `RouteMap` (path milik channel untuk setiap operasi) |
+| `rule` | `SpecContract` (validasi, `rebase`), `SduiLocales` (bahasa), `SduiReleases` (release yang didapat app), `SduiNames` |
+| `security` | `Signer`, `Ed25519Signer` (membuat envelope), `SduiEnvelopes` (memeriksanya) |
+| `utils` | `SduiJson` (JSON kanonik, hash) |
+| `sdui-r/spec/*.json` | spec, disalin dari `../../package/spec` lewat `./gradlew syncSpec`; `ContractTest` gagal bila beda |
+| test fixtures `conformance` | server conformance kit: `DeliveryConformance`, `TemplateAuthoringConformance`, `PageAuthoringConformance`, `ActionConformance` |
 
-Dependensi: Jackson 2 dan `com.networknt:json-schema-validator` saja (tanpa Spring di classpath). Java 17.
-`foundation-sdui` membawanya sebagai `api`; yang hanya butuh validator atau pemeriksa envelope (batch, alat, tes) cukup memakai ini.
+Service mengambil kit dengan `testImplementation(testFixtures("com.fajekrina.sduir:foundation-sdui-contract:<versi>"))`,
+lalu men-subclass suite untuk setiap bagian yang dilayaninya. Kasus uji bersama dengan package ada di
+`../../package/spec/fixtures/cases/` (`SharedCasesTest`).
 
-Build mandiri: `./gradlew build publishToMavenLocal` (urutan ketiga library: `../publish-local.sh`).
+Dependensi: Spring Web, Spring Boot autoconfigure, dan Jackson 2 sebagai `compileOnly` (versi milik service),
+`com.networknt:json-schema-validator`; kit menambah JUnit Jupiter API dan AssertJ. Spring hanya dipakai di `config/` dan
+`exception/`: aturannya tetap fungsi murni (`ContractSpringTest`). Java 17. Versi mengikuti spec (`2.8.0`).
+
+Build mandiri: `./gradlew build publishToMavenLocal` (urutan kedua library: `../publish-local.sh`).
+Desain: `docs/ARSITEKTUR.md` (folder `docs/` tidak di-commit).

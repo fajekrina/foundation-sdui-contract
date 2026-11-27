@@ -1,5 +1,7 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.rule;
 
+import com.fajekrina.sduir.foundation.sdui.contract.exception.SduiException;
+import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
@@ -58,7 +60,7 @@ class LocalesTest {
         JsonNode badId = SduiJson.parse(TEMPLATE.toString().replace("\"cta\":{\"props\":{\"title\":\"See\"}}", "\"nope\":{\"props\":{\"title\":\"See\"}}"));
         assertThatThrownBy(() -> CONTRACT.validateTemplate(badId)).hasMessageContaining("template.locales.en.components.nope");
         JsonNode badLanguage = SduiJson.parse(TEMPLATE.toString().replace("\"en\":{", "\"English\":{"));
-        assertThatThrownBy(() -> CONTRACT.validateTemplate(badLanguage)).isInstanceOf(SduiProblem.class);
+        assertThatThrownBy(() -> CONTRACT.validateTemplate(badLanguage)).isInstanceOf(SduiException.class);
         JsonNode badProp = SduiJson.parse(VALUES.toString().replace("{\"value\":\"Jakarta deals\"}", "{\"builderNote\":\"x\"}"));
         assertThatThrownBy(() -> CONTRACT.validateValues(badProp, TEMPLATE)).hasMessageContaining("values.locales.en.components.headline.props.builderNote");
         JsonNode badShape = SduiJson.parse(TEMPLATE.toString().replace("{\"value\":\"Title\"}", "{\"value\":\"Title\",\"visibleWhen\":5}"));

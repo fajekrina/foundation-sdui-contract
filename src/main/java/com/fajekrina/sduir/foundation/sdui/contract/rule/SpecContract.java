@@ -1,6 +1,10 @@
-package com.fajekrina.sduir.sdui.contract;
+package com.fajekrina.sduir.foundation.sdui.contract.rule;
 
+import com.fajekrina.sduir.foundation.sdui.contract.constant.SduiSpec;
+import com.fajekrina.sduir.foundation.sdui.contract.exception.SduiException;
+import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
@@ -27,19 +31,6 @@ import java.util.stream.Collectors;
 ///   no action; from 2.6 any prop but the template-only `builderNote`, and an action (its shape
 ///   checked by the schema) — the template decides only which components there are.
 public final class SpecContract {
-    /// the version this backend writes (envelopes); documents of any version it knows are accepted
-    public static final String SCHEMA_VERSION = "2.8";
-    /// 2.1 – 2.3 are additive (2.1: `text.align`, `text.markup`; 2.2: layout fill / overlap,
-    /// outline, per-side padding, shadow, pin, button icons and choices; 2.3: screen `state`, the
-    /// state-bound props `visibleWhen` / `disabledWhen` / `maskedWhen`, `transition`, `toggle` —
-    /// their shape is checked by the schema; 2.4: the interactive bar chart — `selectState`, `initialSelection`,
-    /// `selectedColor`, `tip`; 2.5: the same on every chart kind; 2.6: a value set may override any prop and the action,
-    /// `list.items` may be an array, a navigate / openURL target may be one {{token}}; 2.7: per-corner radii and a vstack child's
-    /// `overlap`; 2.8: `language` and `locales` on a template and a value set, {@link SduiLocales}), so an older 2.x document
-    /// is a valid 2.8 document
-    public static final java.util.Set<String> ACCEPTED_VERSIONS = java.util.Set.of("2.0", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8");
-    /// the first minor whose value sets may override any prop and the action
-    public static final int OVERRIDES_SINCE_MINOR = 6;
     private static final Pattern IDENTIFIER = Pattern.compile("^[A-Za-z][A-Za-z0-9_]*$");
 
     private final JsonSchema schema;
@@ -86,7 +77,7 @@ public final class SpecContract {
         try {
             int major = Integer.parseInt(parts[0]);
             int minor = Integer.parseInt(parts[1]);
-            return major > 2 || (major == 2 && minor >= OVERRIDES_SINCE_MINOR);
+            return major > 2 || (major == 2 && minor >= SduiSpec.OVERRIDES_SINCE_MINOR);
         } catch (NumberFormatException e) {
             return false;
         }
@@ -96,7 +87,7 @@ public final class SpecContract {
         return value != null && value.length() <= 128 && IDENTIFIER.matcher(value).matches();
     }
 
-    /// A template document; throws {@link SduiProblem#invalid} listing what is wrong.
+    /// A template document; throws {@link SduiException#invalid} listing what is wrong.
     public void validateTemplate(JsonNode doc) {
         List<String> errors = schemaErrors(doc, "template");
         if (errors.isEmpty()) {
@@ -116,11 +107,11 @@ public final class SpecContract {
                 });
                 errors.addAll(unknown);
                 if (unknown.isEmpty()) {
-                    try { validateTemplate(SduiLocales.resolveTemplate(doc, lang)); } catch (SduiProblem p) { errors.add("template in " + lang + ": " + p.getMessage()); }
+                    try { validateTemplate(SduiLocales.resolveTemplate(doc, lang)); } catch (SduiException p) { errors.add("template in " + lang + ": " + p.getMessage()); }
                 }
             }
         }
-        if (!errors.isEmpty()) throw SduiProblem.invalid(String.join("; ", errors));
+        if (!errors.isEmpty()) throw SduiException.invalid(String.join("; ", errors));
     }
 
     /// A value set against the template release it names.
@@ -164,12 +155,47 @@ public final class SpecContract {
                     });
                     if (errors.size() == before) {
                         try { validateValues(SduiLocales.resolveValues(doc, lang), SduiLocales.resolveTemplate(templateDoc, lang)); }
-                        catch (SduiProblem p) { errors.add("values in " + lang + ": " + p.getMessage()); }
+                        catch (SduiException p) { errors.add("values in " + lang + ": " + p.getMessage()); }
                     }
                 }
             }
         }
-        if (!errors.isEmpty()) throw SduiProblem.invalid(String.join("; ", errors));
+        if (!errors.isEmpty()) throw SduiException.invalid(String.join("; ", errors));
+    }
+
+    /// Carry a value set over to another template release: keep only what `templateDoc` takes —
+    /// its component ids, and of each the props a value set of `schemaVersion` may set (2.6: any
+    /// but the builder note, and the action; below: the content props). Changes `values` (the
+    /// `values` object of a value set document) in place and answers what it dropped, as `id` or
+    /// `id.prop`, in document order.
+    public List<String> rebase(ObjectNode values, JsonNode templateDoc, String schemaVersion) {
+        Map<String, String> types = templateTypes(templateDoc);
+        List<String> dropped = new ArrayList<>();
+        if (!(values.get("components") instanceof ObjectNode components)) {
+            values.putObject("components");
+            return dropped;
+        }
+        List<String> ids = new ArrayList<>();
+        components.fieldNames().forEachRemaining(ids::add);
+        for (String id : ids) {
+            String type = types.get(id);
+            if (type == null) {
+                components.remove(id);
+                dropped.add(id);
+                continue;
+            }
+            if (components.get(id).get("props") instanceof ObjectNode props) {
+                List<String> keys = new ArrayList<>();
+                props.fieldNames().forEachRemaining(keys::add);
+                for (String prop : keys) {
+                    if (!isOverridableProp(type, prop, schemaVersion)) {
+                        props.remove(prop);
+                        dropped.add(id + "." + prop);
+                    }
+                }
+            }
+        }
+        return dropped;
     }
 
     /// Every component id of a template (root and variants).
@@ -199,7 +225,7 @@ public final class SpecContract {
             errors.add("expected a " + kind + " document { schemaVersion, " + kind + " }");
             return errors;
         }
-        if (!ACCEPTED_VERSIONS.contains(doc.path("schemaVersion").asText())) errors.add("schemaVersion must be one of " + new java.util.TreeSet<>(ACCEPTED_VERSIONS));
+        if (!SduiSpec.ACCEPTED_VERSIONS.contains(doc.path("schemaVersion").asText())) errors.add("schemaVersion must be one of " + new java.util.TreeSet<>(SduiSpec.ACCEPTED_VERSIONS));
         Set<ValidationMessage> messages = schema.validate(doc);
         // oneOf reports every branch; keep the ones about the document kind
         String def = kind.equals("template") ? "templateDocument" : "valuesDocument";
