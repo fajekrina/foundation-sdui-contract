@@ -1,0 +1,1 @@
+{ "schemaVersion": "2.0", "screen": { "key": "s", "root": { "type": "text" }, "variants": { "tablet": { "type": "text" } } } }

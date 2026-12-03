@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "2.0",
+  "screen": {
+    "key": "s",
+    "root": { "props": { "value": "this node has no type" } }
+  }
+}

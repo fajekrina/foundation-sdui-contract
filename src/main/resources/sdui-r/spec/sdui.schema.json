@@ -1,0 +1,902 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/fajekrina/sdui-r/main/spec/sdui.schema.json",
+  "title": "SDUI-R Payload (v2.8)",
+  "description": "Authoritative STRUCTURAL schema for @fajekrina/sdui-r. sdui-r (v2.0) splits a screen into a TEMPLATE (structure + behavior; every node has an id and an order; reusable across screens and merchants) and a VALUE SET (content per template component, per merchant screen), signed and delivered separately and composed by the client. A resolved screen payload (what the client composes) is still accepted for previews and tests. Derived from @fajekrina/sdui v1.1 and murti.schema.json v1 (Apache-2.0, see NOTICE). Tree depth, total node count, action-chain depth, load-request count, id uniqueness, order uniqueness among siblings, value ids existing in the template, and semantic resolution are enforced by the client validator — see spec/README.md. v2.3 adds screen state (`state`) and the state-bound node props `visibleWhen`, `disabledWhen`, `maskedWhen`, `transition` and `toggle` (#/$defs/nodeProps): the schema (CI + backend) is strict about their shape; a client that meets one it cannot evaluate falls back per prop instead of rejecting the screen. v2.4 adds the interactive chart: `selectState`, `initialSelection`, `selectedColor` and `tip` on a bar chart. v2.7 adds per-corner radii (`cornerRadiusTopLeading` …) and `overlap` on a vstack child. v2.5: the same four props work on every chart kind (line / area mark the point, pie / donut pull the slice out). v2.8 adds languages: a template and a value set may name their `language` and carry `locales` — per language, the props that differ from the default (#/$defs/locales). The backend signs one document per language (each without `locales`) and delivery answers the one the app asks for (`Accept-Language`), else the default.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/envelope"
+    },
+    {
+      "$ref": "#/$defs/templateDocument"
+    },
+    {
+      "$ref": "#/$defs/valuesDocument"
+    },
+    {
+      "$ref": "#/$defs/bundle"
+    },
+    {
+      "$ref": "#/$defs/payload"
+    }
+  ],
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "description": "Production transport wrapper. The client verifies the signature (and optionally decrypts) BEFORE trusting the payload.",
+      "required": [
+        "schemaVersion",
+        "alg",
+        "payload",
+        "signature"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "alg": {
+          "enum": [
+            "ed25519",
+            "es256"
+          ],
+          "description": "Signature algorithm. The app verifies with its embedded public key."
+        },
+        "keyId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "v1.1 — which signing key produced the signature (key rotation). Absent: the single configured key."
+        },
+        "enc": {
+          "enum": [
+            "hybrid-x25519-aesgcm"
+          ],
+          "description": "Present ONLY when the payload is encrypted (hybrid/envelope encryption). Absent means signed-but-plaintext."
+        },
+        "payload": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 1048576,
+          "description": "Base64 of the UTF-8 payload JSON, or of the ciphertext when 'enc' is present. ~1 MiB cap."
+        },
+        "signature": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 1024,
+          "description": "Base64 signature over the raw (pre-base64) 'payload' bytes."
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "description": "A resolved screen tree — what the client composes from a template and its values. Accepted for previews and tests; sdui-r services deliver templates and value sets.",
+      "required": [
+        "schemaVersion",
+        "screen"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "screen": {
+          "$ref": "#/$defs/screen"
+        }
+      }
+    },
+    "componentId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+      "maxLength": 128,
+      "description": "A template component id — the key a value set uses. Unique within one template tree (client validator)."
+    },
+    "templateNode": {
+      "type": "object",
+      "description": "A template node: like a node, but id and order are required. Orders are unique among siblings and ids within the tree (client validator).",
+      "required": [
+        "type",
+        "id",
+        "order"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/typeName"
+        },
+        "id": {
+          "$ref": "#/$defs/componentId"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "props": {
+          "$ref": "#/$defs/nodeProps",
+          "description": "Default values; a value set overrides them per id (shallow merge)."
+        },
+        "children": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/templateNode"
+          }
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        }
+      }
+    },
+    "templateDocument": {
+      "type": "object",
+      "description": "What the template service signs and delivers (inside an envelope in production).",
+      "required": [
+        "schemaVersion",
+        "template"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "template": {
+          "$ref": "#/$defs/template"
+        }
+      }
+    },
+    "template": {
+      "type": "object",
+      "required": [
+        "key",
+        "version",
+        "root"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/identifier",
+          "description": "Template key (reusable across screens and merchants)."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Release version; a released template is immutable."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "Shown in the Screen Builder palette."
+        },
+        "load": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "v1.1 — named requests run in PARALLEL when the screen opens; each result merges into the data context under its request name. The client bound maxLoadRequests applies.",
+          "items": {
+            "$ref": "#/$defs/loadRequest"
+          }
+        },
+        "state": {
+          "$ref": "#/$defs/screenState"
+        },
+        "root": {
+          "$ref": "#/$defs/templateNode"
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Per-width layouts; the same ids receive the same values.",
+          "properties": {
+            "compact": {
+              "$ref": "#/$defs/templateNode"
+            },
+            "wide": {
+              "$ref": "#/$defs/templateNode"
+            }
+          }
+        },
+        "language": {
+          "$ref": "#/$defs/language",
+          "description": "v2.8 - the language of this document's texts (default: the service's, e.g. `id`)."
+        },
+        "locales": {
+          "$ref": "#/$defs/locales"
+        }
+      }
+    },
+    "templateRef": {
+      "type": "object",
+      "required": [
+        "key",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/identifier"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "valuesDocument": {
+      "type": "object",
+      "description": "What the value service signs and delivers (inside an envelope in production).",
+      "required": [
+        "schemaVersion",
+        "values"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "$ref": "#/$defs/schemaVersion"
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        }
+      }
+    },
+    "values": {
+      "type": "object",
+      "required": [
+        "screen",
+        "template",
+        "components"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "screen": {
+          "$ref": "#/$defs/identifier",
+          "description": "The page key these values are for (a page of a kanal)."
+        },
+        "template": {
+          "$ref": "#/$defs/templateRef",
+          "description": "The exact template release; a mismatch is rejected."
+        },
+        "components": {
+          "type": "object",
+          "maxProperties": 5000,
+          "description": "Per template component id. Ids the template lacks are rejected (client validator).",
+          "propertyNames": {
+            "$ref": "#/$defs/componentId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/componentValue"
+          }
+        },
+        "language": {
+          "$ref": "#/$defs/language",
+          "description": "v2.8 - the language of this document's texts (default: the service's, e.g. `id`)."
+        },
+        "locales": {
+          "$ref": "#/$defs/locales"
+        }
+      }
+    },
+    "componentValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "props": {
+          "$ref": "#/$defs/props",
+          "description": "Merged over the template props (shallow)."
+        },
+        "action": {
+          "$ref": "#/$defs/action",
+          "description": "v2.6 - replaces the template component's action (a page's CTA target, a chart's data source). Below 2.6 a value set has no action."
+        }
+      },
+      "description": "What a page sets on one template component, merged over the template props (shallow). Below 2.6 only the content props of the component type (spec/content.json); from 2.6 any prop but builderNote, and the action - the template decides only which components there are (type, id, children, order). Checked against the template by the client validator and the backend."
+    },
+    "bundle": {
+      "type": "object",
+      "description": "The client transport/cache unit: a template and its value set, each verified on its own.",
+      "required": [
+        "template"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/envelope"
+            },
+            {
+              "$ref": "#/$defs/templateDocument"
+            }
+          ]
+        },
+        "values": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/envelope"
+            },
+            {
+              "$ref": "#/$defs/valuesDocument"
+            }
+          ]
+        }
+      }
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "MAJOR.MINOR. Consumers match on MAJOR; an unknown MINOR renders-what-it-can (forward-compatible)."
+    },
+    "screen": {
+      "type": "object",
+      "required": [
+        "key",
+        "root"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/identifier",
+          "description": "Stable screen key. Must resolve in the ScreenFactory (a semantic check the client performs)."
+        },
+        "state": {
+          "$ref": "#/$defs/screenState"
+        },
+        "root": {
+          "$ref": "#/$defs/node"
+        },
+        "load": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "v1.1 — named requests run in PARALLEL when the screen opens; each result merges into the data context under its request name. The client bound maxLoadRequests applies.",
+          "items": {
+            "$ref": "#/$defs/loadRequest"
+          }
+        },
+        "variants": {
+          "type": "object",
+          "description": "v1.1 — optional per-width layouts (compact < 600px ≤ wide). 'root' stays the fallback.",
+          "additionalProperties": false,
+          "properties": {
+            "compact": {
+              "$ref": "#/$defs/node"
+            },
+            "wide": {
+              "$ref": "#/$defs/node"
+            }
+          }
+        }
+      }
+    },
+    "loadRequest": {
+      "type": "object",
+      "required": [
+        "request"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/identifier"
+        },
+        "params": {
+          "$ref": "#/$defs/props"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "description": "A node. 'type' is an OPEN vocabulary (the component registry is extensible); the client's semantic layer confirms it resolves, otherwise the Null-Object fallback renders a placeholder.",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/typeName"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional stable identity for rendering. Synthesized from the position if absent."
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "v2.0 — position among siblings (render order). Required in templates."
+        },
+        "props": {
+          "$ref": "#/$defs/nodeProps"
+        },
+        "children": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        }
+      }
+    },
+    "props": {
+      "type": "object",
+      "description": "A component's props bag. OPEN by design: unknown keys are ignored (forward-compatible). String values are length-bounded via #/$defs/value.",
+      "maxProperties": 64,
+      "additionalProperties": {
+        "$ref": "#/$defs/value"
+      }
+    },
+    "screenState": {
+      "type": "object",
+      "description": "v2.3 — the screen state: named values a screen keeps while it is open (lost when it closes). State `x` lives in the data context as `$selected.x` — the same place a v2.2 choice group writes (`button.group`), so a choice group is a state. `initial` (default \"\") may hold {{token}}s; until the state is first set it is re-resolved against the data, so a value the backend stored (sent earlier through action params as {{$selected.x}}) and returns in `load` data comes back. A group or toggle used without a declaration still works and starts empty.",
+      "maxProperties": 16,
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "initial": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    "nodeProps": {
+      "description": "A node's props: the open props bag, with the v2.3 state-bound props checked for shape. Template (design) props — never content.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/props"
+        }
+      ],
+      "properties": {
+        "visibleWhen": {
+          "$ref": "#/$defs/condition",
+          "description": "v2.3 — every component: shown only while the condition holds; hidden, it takes no space and leaves the accessibility tree."
+        },
+        "disabledWhen": {
+          "$ref": "#/$defs/condition",
+          "description": "v2.3 — button, textField, textArea, picker: disabled while the condition holds."
+        },
+        "maskedWhen": {
+          "$ref": "#/$defs/condition",
+          "description": "v2.3 — text: its value is replaced by a mask while the condition holds (a balance behind an eye button). Cosmetic: it hides the value from onlookers, not from the client."
+        },
+        "transition": {
+          "$ref": "#/$defs/transition"
+        },
+        "toggle": {
+          "$ref": "#/$defs/identifier",
+          "description": "v2.3 — button: a tap flips state `$selected.<toggle>` between \"on\" and \"\" (before its action runs, like a choice)."
+        },
+        "font": {
+          "$ref": "#/$defs/identifier",
+          "description": "v2.3 — text: a font NAME (never CSS). rounded · serif · mono are built in; a host maps any name with the CSS variable --sdui-font-<name> (native: its own font table). Unknown → the default font."
+        },
+        "transform": {
+          "enum": [
+            "uppercase",
+            "lowercase",
+            "capitalize"
+          ],
+          "description": "v2.3 — text: letter case."
+        },
+        "letterSpacing": {
+          "type": "number",
+          "minimum": -5,
+          "maximum": 20,
+          "description": "v2.3 — text: extra space between letters, in px."
+        },
+        "lineHeight": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 3,
+          "description": "v2.3 — text: line height as a multiple of the size (default 1.3)."
+        },
+        "selectState": {
+          "$ref": "#/$defs/identifier",
+          "description": "v2.4 (bar), v2.5 (every kind) — chart: its bars / points / slices can be picked (tap; web hover previews). The pick is state `$selected.<selectState>` = the item key (no key: its index)."
+        },
+        "initialSelection": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "v2.4 — chart: the bar picked until a tap sets the state: last · first · none (default) · an item key. Re-resolved against the data, like a state initial."
+        },
+        "selectedColor": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "v2.4 / v2.5 — chart: the picked bar's or slice's color, the picked point's marker (theme token or hex)."
+        },
+        "tip": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "v2.4 / v2.5 — chart: a tip at the picked item (above a bar or point, outside a slice). {{item.<field>}} reads the picked item; other {{tokens}} the screen data; **bold** / *italic* and line breaks apply."
+        },
+        "cornerRadiusTopLeading": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "v2.7 — every component: the top-leading corner radius (px); overrides cornerRadius for that corner. Leading/trailing follow the text direction."
+        },
+        "cornerRadiusTopTrailing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "v2.7 — every component: the top-trailing corner radius (px); overrides cornerRadius for that corner. Leading/trailing follow the text direction."
+        },
+        "cornerRadiusBottomLeading": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "v2.7 — every component: the bottom-leading corner radius (px); overrides cornerRadius for that corner. Leading/trailing follow the text direction."
+        },
+        "cornerRadiusBottomTrailing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "v2.7 — every component: the bottom-trailing corner radius (px); overrides cornerRadius for that corner. Leading/trailing follow the text direction."
+        },
+        "overlap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 400,
+          "description": "v2.7 — a direct child of a vstack: it moves up this many px over the previous visible sibling, whose background grows by the same amount to stay behind it. Ignored on a first child, under a negative vstack spacing, with pin, or outside a vstack."
+        },
+        "legendPosition": {
+          "enum": [
+            "bottom",
+            "top",
+            "right",
+            "left"
+          ],
+          "description": "v2.5 — chart (pie / donut): where the legend goes; default bottom. `alignment` (center default · leading · trailing) places the disc and its legend in the chart's width."
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "description": "v2.3 — one condition: exactly one source (`state`: `$selected.<state>`; `request`: `$request.<request>` = pending · success · error, kept by the engine for every `api` action) and exactly one operator. Values compare as strings; an unset state is \"\". AND = nest containers; anything richer is computed by the backend into one field.",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/identifier"
+        },
+        "request": {
+          "$ref": "#/$defs/identifier"
+        },
+        "equals": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "notEquals": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "in": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "empty": {
+          "const": true
+        },
+        "notEmpty": {
+          "const": true
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "state"
+              ]
+            },
+            {
+              "required": [
+                "request"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "required": [
+                "equals"
+              ]
+            },
+            {
+              "required": [
+                "notEquals"
+              ]
+            },
+            {
+              "required": [
+                "in"
+              ]
+            },
+            {
+              "required": [
+                "empty"
+              ]
+            },
+            {
+              "required": [
+                "notEmpty"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "transition": {
+      "type": "object",
+      "description": "v2.3 — how a change is animated, per kind of change. `visible` (with visibleWhen): none (default) · fade · collapse (shrinks along the parent's axis). The engine owns the durations and drops them under reduced motion; the first render is never animated.",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "enum": [
+            "none",
+            "fade",
+            "collapse"
+          ]
+        }
+      }
+    },
+    "value": {
+      "description": "Any JSON scalar/array/object. Strings are length-bounded wherever they appear.",
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 4096
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "object",
+          "maxProperties": 64,
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "description": "An action. 'type' is a CLOSED vocabulary. onSuccess/onError form a bounded LINEAR chain (max depth enforced by the client validator). Targets are named references (screen key / named request / named link / named native command) — never raw URLs.",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "navigate",
+            "api",
+            "dismiss",
+            "refresh",
+            "openURL",
+            "toast",
+            "native"
+          ]
+        },
+        "screen": {
+          "$ref": "#/$defs/target",
+          "description": "navigate: a ScreenFactory key. v2.6: or ONE {{token}} resolved at tap time (e.g. a list item's {{item.target}}); the resolved value must be an identifier, else nothing happens."
+        },
+        "presentation": {
+          "enum": [
+            "push",
+            "sheet",
+            "fullScreen"
+          ],
+          "description": "v1.1 — navigate: how the host presents the next screen. Default push."
+        },
+        "request": {
+          "$ref": "#/$defs/identifier",
+          "description": "api: an allow-listed NamedRequest, mapped to method + path by the app bundle."
+        },
+        "link": {
+          "$ref": "#/$defs/target",
+          "description": "openURL: an allow-listed NAMED link. Not a raw URL — the identifier pattern structurally rejects 'https://...'. v2.6: or ONE {{token}} resolved at tap time to such a name."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "v1.1 — toast: the text ({{token}}s allowed)."
+        },
+        "level": {
+          "enum": [
+            "info",
+            "success",
+            "warning",
+            "error"
+          ],
+          "description": "v1.1 — toast: severity. Default info."
+        },
+        "command": {
+          "$ref": "#/$defs/identifier",
+          "description": "v1.1 — native: a host command allow-listed by the app (e.g. biometricConfirm, share)."
+        },
+        "params": {
+          "$ref": "#/$defs/props",
+          "description": "Seeds the target's data context (navigate) or supplies request/command params (api/native). String values may be {{token}}s."
+        },
+        "onSuccess": {
+          "$ref": "#/$defs/action"
+        },
+        "onError": {
+          "$ref": "#/$defs/action"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "navigate"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "screen"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "api"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "request"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "openURL"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "link"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "toast"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "message"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "native"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "command"
+            ]
+          }
+        }
+      ]
+    },
+    "target": {
+      "description": "v2.6 — a named target: an identifier, or exactly one {{token}} (a data key path) that must resolve to an identifier when the action runs.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/identifier"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\{\\{[A-Za-z_$][A-Za-z0-9_.$]*\\}\\}$",
+          "maxLength": 128
+        }
+      ]
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+      "maxLength": 128,
+      "description": "A named reference (screen key, request, link, command). Alphanumeric + underscore; the pattern rejects URLs, paths, and injection."
+    },
+    "typeName": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.]*$",
+      "maxLength": 128,
+      "description": "A component type. Dots allowed for third-party namespacing, e.g. 'ext.lottie'."
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+      "description": "v2.8 - a language tag: a primary language, optionally a region (`id`, `en`, `en-US`)."
+    },
+    "locales": {
+      "type": "object",
+      "maxProperties": 20,
+      "description": "v2.8 - per language, the props that differ from the document's default language, by component id (merged over the props, shallow). Only props, never the structure or an action. Signed out: each language becomes its own document without `locales`.",
+      "propertyNames": {
+        "$ref": "#/$defs/language"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "components"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "type": "object",
+            "maxProperties": 5000,
+            "propertyNames": {
+              "$ref": "#/$defs/componentId"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "props": {
+                  "$ref": "#/$defs/props"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
