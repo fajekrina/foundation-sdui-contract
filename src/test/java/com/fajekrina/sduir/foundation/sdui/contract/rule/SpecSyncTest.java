@@ -12,9 +12,6 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// The copy of the package's spec in this repo is the package's spec (`./gradlew syncSpec` after a
-/// spec change). Compared only when the package is checked out next to this repo (the sdui-r
-/// workspace); a build of this repo alone skips it, and says so, and every other test reads the copy.
 class SpecSyncTest {
     private static final Path PACKAGE = Path.of("../../package/spec");
     private static final Path JAR = Path.of("src/main/resources/sdui-r/spec");
@@ -22,9 +19,12 @@ class SpecSyncTest {
 
     @Test
     void theCopyIsThePackagesSpec() throws Exception {
-        Assumptions.assumeTrue(Files.isDirectory(PACKAGE), "package/spec is not checked out next to this repo: the copy is not compared");
+        Assumptions.assumeTrue(Files.isDirectory(PACKAGE),
+                "package/spec is not checked out next to this repo: the copy is not compared");
         List<String> wrong = new ArrayList<>();
-        for (String f : new String[]{"sdui.schema.json", "bounds.json", "content.json"}) compare(PACKAGE.resolve(f), JAR.resolve(f), f, wrong);
+        for (String f : new String[]{"sdui.schema.json", "bounds.json", "content.json"}) {
+            compare(PACKAGE.resolve(f), JAR.resolve(f), f, wrong);
+        }
         TreeSet<String> inPackage = files(PACKAGE, "fixtures");
         inPackage.add("operations.json");
         TreeSet<String> inCopy = files(TESTS, "fixtures");
@@ -39,7 +39,9 @@ class SpecSyncTest {
 
     private static void compare(Path source, Path copy, String name, List<String> wrong) throws Exception {
         if (!Files.exists(copy)) { wrong.add(name + ": not copied"); return; }
-        if (!Files.readString(source).replace("\r\n", "\n").equals(Files.readString(copy).replace("\r\n", "\n"))) wrong.add(name + ": differs");
+        if (!Files.readString(source).replace("\r\n", "\n").equals(Files.readString(copy).replace("\r\n", "\n"))) {
+            wrong.add(name + ": differs");
+        }
     }
 
     private static TreeSet<String> files(Path root, String dir) throws Exception {

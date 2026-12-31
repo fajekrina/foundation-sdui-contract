@@ -20,10 +20,6 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
 import java.util.Base64;
 
-/// The default {@link Signer}: Ed25519 from the JDK. Either a key file
-/// `{ keyId, privateKey (PKCS#8, base64), publicKey (X.509, base64) }` (generated on first
-/// start when missing; dev), or a PKCS#8 private key from configuration ({@link #fromPkcs8}).
-/// A service with an HSM registers its own Signer instead.
 public final class Ed25519Signer implements Signer {
     private final String keyId;
     private final PrivateKey privateKey;
@@ -49,43 +45,62 @@ public final class Ed25519Signer implements Signer {
                 Files.writeString(tmp, SduiJson.write(json));
                 try {
                     Files.move(tmp, file);
-                } catch (IOException raced) {   // another service generated it first
+                } catch (IOException raced) {
                     Files.deleteIfExists(tmp);
                 }
             }
             JsonNode json = SduiJson.parse(Files.readString(file));
             KeyFactory kf = KeyFactory.getInstance("Ed25519");
-            PrivateKey priv = kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(json.path("privateKey").asText())));
-            PublicKey pub = kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(json.path("publicKey").asText())));
+            byte[] privateKey = Base64.getDecoder().decode(json.path("privateKey").asText());
+            PrivateKey priv = kf.generatePrivate(new PKCS8EncodedKeySpec(privateKey));
+            byte[] publicKey = Base64.getDecoder().decode(json.path("publicKey").asText());
+            PublicKey pub = kf.generatePublic(new X509EncodedKeySpec(publicKey));
             return new Ed25519Signer(json.path("keyId").asText(), priv, pub);
         } catch (IOException | java.security.GeneralSecurityException e) {
             throw new IllegalStateException("cannot load signing key " + file, e);
         }
     }
 
-    /// A signer from a PKCS#8 Ed25519 private key (base64, as `openssl genpkey -algorithm ed25519`
-    /// writes it without the PEM armour); the public key is derived from it.
     public static Ed25519Signer fromPkcs8(String keyId, String privateKeyBase64) {
+        if (keyId == null || keyId.isBlank()) {
+            throw new IllegalStateException("an Ed25519 signing key needs a key id (sdui.signing.key-id)");
+        }
+        if (privateKeyBase64 == null || privateKeyBase64.isBlank()) {
+            throw new IllegalStateException("no Ed25519 private key for " + keyId);
+        }
+        Ed25519Signer signer;
         try {
             KeyFactory kf = KeyFactory.getInstance("Ed25519");
             byte[] pkcs8 = Base64.getDecoder().decode(privateKeyBase64.replaceAll("-----[A-Z ]+-----|\\s", ""));
             PrivateKey priv = kf.generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
-            // an Ed25519 PKCS#8 key (RFC 8410) ends with the 32-byte seed; the public key is
-            // derived from that seed
-            byte[] seed = Arrays.copyOfRange(pkcs8, pkcs8.length - 32, pkcs8.length);
-            PublicKey pub = publicFromSeed(seed);
-            return new Ed25519Signer(keyId, priv, pub);
+            signer = new Ed25519Signer(keyId, priv, publicFromSeed(seed(pkcs8)));
         } catch (java.security.GeneralSecurityException | IllegalArgumentException e) {
             throw new IllegalStateException("cannot read the Ed25519 private key " + keyId, e);
         }
+        byte[] probe = ("sdui key check " + keyId).getBytes(StandardCharsets.UTF_8);
+        if (!signer.verify(probe, signer.sign(probe))) {
+            throw new IllegalStateException(
+                    "the Ed25519 private key " + keyId + " does not match the public key derived from it");
+        }
+        return signer;
     }
 
-    /// The public key of an Ed25519 seed: the JDK generator takes its 32 private bytes from the
-    /// random source, so feeding it the seed rebuilds the same key pair (RFC 8032 §5.1.5).
+    private static byte[] seed(byte[] pkcs8) {
+        for (int i = 0; i + 36 <= pkcs8.length; i++) {
+            if (pkcs8[i] == 0x04 && pkcs8[i + 1] == 0x22 && pkcs8[i + 2] == 0x04 && pkcs8[i + 3] == 0x20) {
+                return Arrays.copyOfRange(pkcs8, i + 4, i + 36);
+            }
+        }
+        throw new IllegalArgumentException("not an Ed25519 PKCS#8 private key");
+    }
+
     private static PublicKey publicFromSeed(byte[] seed) throws java.security.GeneralSecurityException {
         KeyPairGenerator g = KeyPairGenerator.getInstance("Ed25519");
         g.initialize(new java.security.spec.NamedParameterSpec("Ed25519"), new java.security.SecureRandom() {
-            @Override public void nextBytes(byte[] bytes) { System.arraycopy(seed, 0, bytes, 0, Math.min(seed.length, bytes.length)); }
+            @Override
+            public void nextBytes(byte[] bytes) {
+                System.arraycopy(seed, 0, bytes, 0, Math.min(seed.length, bytes.length));
+            }
         });
         return g.generateKeyPair().getPublic();
     }
@@ -93,7 +108,6 @@ public final class Ed25519Signer implements Signer {
     @Override
     public String keyId() { return keyId; }
 
-    /// The raw 32-byte public key (what WebCrypto `importKey('raw', …)` takes).
     @Override
     public byte[] publicKeyRaw() {
         byte[] x509 = publicKey.getEncoded();

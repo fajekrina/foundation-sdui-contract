@@ -19,19 +19,7 @@ import static com.fajekrina.sduir.foundation.sdui.contract.constant.SduiOperatio
 import static com.fajekrina.sduir.foundation.sdui.contract.constant.SduiOperation.TEMPLATE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// The delivery API (what the apps read): signed answers, revalidation, immutable releases, the
-/// language and the app version an answer depends on, and the error format. The channel says
-/// what its service has published ({@link Fixture}); the kit only reads.
 public abstract class DeliveryConformance extends SduiConformance {
-    /// What is published on the service under test.
-    ///
-    /// @param space          a space with a live page
-    /// @param page           that page's key; the space's manifest names its live release
-    /// @param templateKey    a template release the space can read (`templateVersion`)
-    /// @param assetId        a published picture (`img_…`), or null to skip
-    /// @param tooOldClient   an `X-Sdui-Client` whose version carries no release of the page's
-    ///                       template, or null to skip
-    /// @param fallback       the service's `sdui.delivery.fallback`
     public record Fixture(String space, String page, String templateKey, int templateVersion, String assetId,
                           String tooOldClient, SduiReleases.Fallback fallback) {}
 
@@ -62,7 +50,6 @@ public abstract class DeliveryConformance extends SduiConformance {
         assertThat(r.headerValues("Vary")).as("Vary").contains(SduiHeaders.ACCEPT_LANGUAGE, SduiHeaders.CLIENT);
         Reply again = get(SCREEN, at("space", f.space(), "key", f.page()), "If-None-Match", etag);
         assertThat(again.status()).as(again.describe()).isEqualTo(304);
-        // a language the page does not have: its own
         Reply other = get(SCREEN, at("space", f.space(), "key", f.page()), SduiHeaders.ACCEPT_LANGUAGE, "zz");
         assertThat(other.status()).as(other.describe()).isEqualTo(200);
         assertThat(other.header("Content-Language")).isEqualTo(r.header("Content-Language"));
@@ -76,7 +63,8 @@ public abstract class DeliveryConformance extends SduiConformance {
         JsonNode manifest = verified(m);
         String release = manifest.path("screens").path(f.page()).asText();
         assertThat(release).as("manifest screens." + f.page()).matches("v[1-9][0-9]*");
-        Reply r = get(SCREEN_RELEASE, at("space", f.space(), "key", f.page(), "sequence", Integer.parseInt(release.substring(1))));
+        Reply r = get(SCREEN_RELEASE,
+                at("space", f.space(), "key", f.page(), "sequence", Integer.parseInt(release.substring(1))));
         assertThat(r.status()).as(r.describe()).isEqualTo(200);
         verified(r);
         assertThat(r.header("Cache-Control")).as("Cache-Control").contains("immutable");
@@ -132,7 +120,6 @@ public abstract class DeliveryConformance extends SduiConformance {
         if (f.fallback() == SduiReleases.Fallback.NO_CONTENT) {
             assertThat(r.status()).as(r.describe()).isEqualTo(204);
         } else {
-            // an older release it carries, or nothing
             assertThat(r.status()).as(r.describe()).isIn(200, 204);
             if (r.status() == 200) {
                 Reply live = get(SCREEN, at("space", f.space(), "key", f.page()));
@@ -141,7 +128,6 @@ public abstract class DeliveryConformance extends SduiConformance {
         }
     }
 
-    /// the payload of a signed answer, checked against the published keys
     protected JsonNode verified(Reply r) {
         Map<String, String> keys = new HashMap<>();
         Reply k = get(SIGNING_KEYS, at());

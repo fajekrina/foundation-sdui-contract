@@ -7,12 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,6 +39,10 @@ class SigningTest {
         assertThat(fromConfig.publicKeyRaw()).isEqualTo(fromFile.publicKeyRaw());
         byte[] data = "halo".getBytes();
         assertThat(fromFile.verify(data, fromConfig.sign(data))).isTrue();
+        assertThatThrownBy(() -> Ed25519Signer.fromPkcs8(" ", pkcs8)).hasMessageContaining("key id");
+        assertThatThrownBy(() -> Ed25519Signer.fromPkcs8("cfg-1", "")).isInstanceOf(IllegalStateException.class);
+        String notAKey = Base64.getEncoder().encodeToString("not a key".getBytes());
+        assertThatThrownBy(() -> Ed25519Signer.fromPkcs8("cfg-1", notAKey)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -61,5 +60,6 @@ class SigningTest {
         assertThat(ClientInfo.parse("garbage").isNative()).isFalse();
         assertThat(ClientInfo.compare("1.2.10", "1.2.9")).isPositive();
         assertThat(ClientInfo.compare("1.2", "1.2.0")).isZero();
+        assertThat(ClientInfo.parse("android/99999999999999999999.1").isNative()).isFalse();
     }
 }

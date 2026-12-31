@@ -14,9 +14,6 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// The contract in a Spring service: the autoconfig gives the SpecContract bean (a service's own
-/// wins), and Spring stays out of the rules — only `config/` (wiring) and `exception/` (HttpStatus)
-/// refer to it, so every rule is a plain function of its input.
 class ContractSpringTest {
     private static final Path CLASSES = Path.of("build/classes/java/main/com/fajekrina/sduir/foundation/sdui/contract");
 
@@ -25,7 +22,8 @@ class ContractSpringTest {
         var runner = new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(SduiContractConfig.class));
         runner.run((ctx) -> assertThat(ctx).hasSingleBean(SpecContract.class));
         SpecContract own = new SpecContract();
-        runner.withBean(SpecContract.class, () -> own).run((ctx) -> assertThat(ctx.getBean(SpecContract.class)).isSameAs(own));
+        runner.withBean(SpecContract.class, () -> own)
+                .run((ctx) -> assertThat(ctx.getBean(SpecContract.class)).isSameAs(own));
     }
 
     @Test
@@ -37,7 +35,6 @@ class ContractSpringTest {
                 String rel = CLASSES.relativize(f).toString().replace('\\', '/');
                 read++;
                 if (rel.startsWith("config/") || rel.startsWith("exception/")) continue;
-                // the constant pool names every class a class file refers to (as a/b/C)
                 String bytes = new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1);
                 if (bytes.contains("org/springframework/")) wrong.add(rel);
             }

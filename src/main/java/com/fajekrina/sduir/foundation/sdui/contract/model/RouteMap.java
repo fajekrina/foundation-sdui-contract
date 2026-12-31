@@ -12,18 +12,12 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/// A channel's paths of the SDUI operations it serves — `{ "screen": "/client/screens/{space}/{key}", … }`,
-/// keyed by {@link SduiOperation#key()}. There is no default: a channel names every path itself
-/// and gives the same map to its apps and to the server conformance kit. A path is a same-origin
-/// path or an absolute URL that carries exactly its operation's placeholders.
 public final class RouteMap {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
     private final Map<SduiOperation, String> paths;
 
     private RouteMap(Map<SduiOperation, String> paths) { this.paths = paths; }
 
-    /// The map of `routes` (operation key → path); throws `IllegalArgumentException` listing every
-    /// unknown operation and every path without exactly its placeholders.
     public static RouteMap of(Map<String, String> routes) {
         Map<SduiOperation, String> out = new LinkedHashMap<>();
         List<String> wrong = new ArrayList<>();
@@ -37,7 +31,6 @@ public final class RouteMap {
         return new RouteMap(out);
     }
 
-    /// Throws `IllegalArgumentException` naming every operation of `needed` the map has no path for.
     public RouteMap require(Collection<SduiOperation> needed) {
         List<String> missing = needed.stream().filter((o) -> !paths.containsKey(o)).map(SduiOperation::key).toList();
         if (!missing.isEmpty()) throw new IllegalArgumentException("routes: no path for " + String.join(", ", missing));
@@ -46,21 +39,20 @@ public final class RouteMap {
 
     public boolean has(SduiOperation op) { return paths.containsKey(op); }
 
-    /// the path as the channel wrote it (with its placeholders)
     public String template(SduiOperation op) {
         String path = paths.get(op);
         if (path == null) throw new IllegalArgumentException("routes: no path for " + op.key());
         return path;
     }
 
-    /// The path of `op` with each placeholder replaced by its value, percent-encoded.
     public String path(SduiOperation op, Map<String, ?> values) {
         Matcher m = PLACEHOLDER.matcher(template(op));
         StringBuilder out = new StringBuilder();
         while (m.find()) {
             Object value = values.get(m.group(1));
             if (value == null) throw new IllegalArgumentException(op.key() + ": no value for {" + m.group(1) + "}");
-            m.appendReplacement(out, Matcher.quoteReplacement(URLEncoder.encode(String.valueOf(value), StandardCharsets.UTF_8).replace("+", "%20")));
+            String encoded = URLEncoder.encode(String.valueOf(value), StandardCharsets.UTF_8).replace("+", "%20");
+            m.appendReplacement(out, Matcher.quoteReplacement(encoded));
         }
         m.appendTail(out);
         return out.toString();
@@ -75,6 +67,8 @@ public final class RouteMap {
     }
 
     private static String braces(List<String> names) {
-        return names.isEmpty() ? "no placeholder" : String.join(", ", names.stream().map((n) -> "{" + n + "}").toList());
+        return names.isEmpty()
+                ? "no placeholder"
+                : String.join(", ", names.stream().map((n) -> "{" + n + "}").toList());
     }
 }

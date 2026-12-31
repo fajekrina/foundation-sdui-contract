@@ -13,8 +13,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/// JSON rules of the contract: one Jackson 2 mapper, canonical bytes (sorted keys, no
-/// whitespace) for anything signed or hashed, SHA-256 hex.
 public final class SduiJson {
     public static final ObjectMapper MAPPER = JsonMapper.builder()
         .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
@@ -47,7 +45,6 @@ public final class SduiJson {
         }
     }
 
-    /// Canonical UTF-8 bytes: object keys sorted recursively, no insignificant whitespace.
     public static byte[] canonical(JsonNode node) {
         try {
             Object plain = CANONICAL.treeToValue(node, Object.class);

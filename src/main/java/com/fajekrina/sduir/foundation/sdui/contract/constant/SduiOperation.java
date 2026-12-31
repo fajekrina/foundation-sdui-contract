@@ -3,16 +3,7 @@ package com.fajekrina.sduir.foundation.sdui.contract.constant;
 import java.util.List;
 import java.util.Set;
 
-/// The operations of the SDUI APIs: what each one is called in a route map, its HTTP methods and
-/// the placeholders its path must carry. The contract names no path: every channel maps each
-/// operation it serves to a path of its own (`RouteMap`), and gives the same map to its apps and
-/// to the server conformance kit.
-///
-/// Placeholders: `{space}` a page space (kanal), `{key}` a page or template key, `{sequence}` a
-/// page release (the number of a manifest's `v<n>`), `{version}` a template release, `{id}` a
-/// picture, `{name}` a request name.
 public enum SduiOperation {
-    // delivery (read only; the apps)
     SCREEN(Api.DELIVERY, "screen", Set.of("GET"), "space", "key"),
     SCREEN_RELEASE(Api.DELIVERY, "screenRelease", Set.of("GET"), "space", "key", "sequence"),
     TEMPLATE(Api.DELIVERY, "template", Set.of("GET"), "space", "key", "version"),
@@ -21,7 +12,6 @@ public enum SduiOperation {
     ASSET(Api.DELIVERY, "asset", Set.of("GET"), "id"),
     SIGNING_KEYS(Api.DELIVERY, "signingKeys", Set.of("GET")),
 
-    // template authoring (the Studio)
     TEMPLATE_LIST(Api.TEMPLATE_AUTHORING, "templateList", Set.of("GET")),
     TEMPLATE_GET(Api.TEMPLATE_AUTHORING, "templateGet", Set.of("GET"), "key"),
     TEMPLATE_DRAFT(Api.TEMPLATE_AUTHORING, "templateDraft", Set.of("PUT"), "key"),
@@ -35,7 +25,6 @@ public enum SduiOperation {
     TEMPLATE_RELEASED(Api.TEMPLATE_AUTHORING, "templateReleased", Set.of("GET"), "space", "key", "version"),
     TEMPLATE_DRAFT_OF(Api.TEMPLATE_AUTHORING, "templateDraftOf", Set.of("GET"), "space", "key"),
 
-    // page authoring (the Studio)
     SPACE_LIST(Api.PAGE_AUTHORING, "spaceList", Set.of("GET")),
     SPACE_CREATE(Api.PAGE_AUTHORING, "spaceCreate", Set.of("POST")),
     PAGE_LIST(Api.PAGE_AUTHORING, "pageList", Set.of("GET")),
@@ -48,11 +37,9 @@ public enum SduiOperation {
     ASSET_LIST(Api.PAGE_AUTHORING, "assetList", Set.of("GET"), "space"),
     ASSET_CONTENT(Api.PAGE_AUTHORING, "assetContent", Set.of("GET"), "space", "id"),
 
-    // the requests a page calls (`api` actions, chart sources)
     ACTION_NAMES(Api.ACTION, "actionNames", Set.of("GET")),
     ACTION(Api.ACTION, "action", Set.of("GET", "POST"), "name");
 
-    /// the API an operation belongs to (a service serves one or more)
     public enum Api { DELIVERY, TEMPLATE_AUTHORING, PAGE_AUTHORING, ACTION }
 
     private final Api api;
@@ -69,21 +56,17 @@ public enum SduiOperation {
 
     public Api api() { return api; }
 
-    /// its name in a route map, e.g. `screenRelease`
     public String key() { return key; }
 
     public Set<String> methods() { return methods; }
 
-    /// the placeholders its path carries, each exactly once
     public List<String> placeholders() { return placeholders; }
 
-    /// the operation named `key` in a route map, or null
     public static SduiOperation byKey(String key) {
         for (SduiOperation o : values()) if (o.key.equals(key)) return o;
         return null;
     }
 
-    /// every operation of `api`
     public static List<SduiOperation> of(Api api) {
         return java.util.Arrays.stream(values()).filter((o) -> o.api == api).toList();
     }

@@ -4,7 +4,6 @@ import com.fajekrina.sduir.foundation.sdui.contract.conformance.TemplateAuthorin
 import com.fajekrina.sduir.foundation.sdui.contract.utils.SduiJson;
 import org.junit.jupiter.api.Test;
 
-/// The documents the server conformance kit sends are valid for this contract.
 class KitDocumentsTest {
     @Test
     void theKitsTemplateIsValid() {

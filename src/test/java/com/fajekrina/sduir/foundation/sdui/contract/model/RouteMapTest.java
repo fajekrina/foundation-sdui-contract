@@ -21,10 +21,13 @@ class RouteMapTest {
         RouteMap routes = RouteMap.of(Map.of(
             "screen", "/api/v1/pages/{space}/{key}",
             "screenRelease", "https://cdn.example/r/{sequence}/{space}/{key}"));
-        assertThat(routes.path(SduiOperation.SCREEN, Map.of("space", "a b", "key", "home"))).isEqualTo("/api/v1/pages/a%20b/home");
-        assertThat(routes.path(SduiOperation.SCREEN_RELEASE, Map.of("space", "s", "key", "k", "sequence", 7))).isEqualTo("https://cdn.example/r/7/s/k");
+        assertThat(routes.path(SduiOperation.SCREEN, Map.of("space", "a b", "key", "home")))
+                .isEqualTo("/api/v1/pages/a%20b/home");
+        assertThat(routes.path(SduiOperation.SCREEN_RELEASE, Map.of("space", "s", "key", "k", "sequence", 7)))
+                .isEqualTo("https://cdn.example/r/7/s/k");
         assertThat(routes.has(SduiOperation.MANIFEST)).isFalse();
-        assertThatThrownBy(() -> routes.require(List.of(SduiOperation.SCREEN, SduiOperation.MANIFEST, SduiOperation.TEMPLATE)))
+        assertThatThrownBy(() -> routes.require(
+                List.of(SduiOperation.SCREEN, SduiOperation.MANIFEST, SduiOperation.TEMPLATE)))
             .hasMessage("routes: no path for manifest, template");
     }
 
@@ -35,17 +38,19 @@ class RouteMapTest {
         bad.put("screens", "/p");
         bad.put("manifest", "/m/{space}/{lang}");
         bad.put("spaces", "");
-        assertThatThrownBy(() -> RouteMap.of(bad)).hasMessage("routes: screen: a path with {space}, {key}; screens: no such operation; "
+        assertThatThrownBy(() -> RouteMap.of(bad))
+                .hasMessage("routes: screen: a path with {space}, {key}; screens: no such operation; "
             + "manifest: a path with {space}; spaces: a path with no placeholder");
     }
 
     @Test
     void theOperationsAreTheSpecs() throws Exception {
-        // spec/operations.json (copied from the package): the client checks its four against the same file
-        JsonNode spec = SduiJson.parse(Files.readString(Path.of("src/test/resources/sdui-r/spec/operations.json"))).path("operations");
+        JsonNode spec = SduiJson.parse(Files.readString(Path.of("src/test/resources/sdui-r/spec/operations.json")))
+                .path("operations");
         List<String> keys = new java.util.ArrayList<>();
         spec.fieldNames().forEachRemaining(keys::add);
-        assertThat(keys).containsExactlyInAnyOrderElementsOf(Arrays.stream(SduiOperation.values()).map(SduiOperation::key).toList());
+        assertThat(keys).containsExactlyInAnyOrderElementsOf(
+                Arrays.stream(SduiOperation.values()).map(SduiOperation::key).toList());
         for (SduiOperation op : SduiOperation.values()) {
             JsonNode o = spec.path(op.key());
             assertThat(o.path("api").asText()).as(op.key()).isEqualTo(op.api().name().toLowerCase().replace('_', '-'));

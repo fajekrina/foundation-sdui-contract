@@ -20,7 +20,7 @@ lalu men-subclass suite untuk setiap bagian yang dilayaninya. Kasus uji bersama 
 
 Dependensi: Spring Web, Spring Boot autoconfigure, dan Jackson 2 sebagai `compileOnly` (versi milik service),
 `com.networknt:json-schema-validator`; kit menambah JUnit Jupiter API dan AssertJ. Spring hanya dipakai di `config/` dan
-`exception/`: aturannya tetap fungsi murni (`ContractSpringTest`). Java 17. Versi mengikuti spec (`2.8.0`).
+`exception/`: aturannya tetap fungsi murni (`ContractSpringTest`). Java 17. Versi mengikuti spec (`2.8.x`, sekarang `2.8.1`).
 
 Build mandiri: `./gradlew build publishToMavenLocal` (urutan kedua library: `../publish-local.sh`).
 Desain: `docs/ARSITEKTUR.md` (folder `docs/` tidak di-commit).
